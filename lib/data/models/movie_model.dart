@@ -69,8 +69,6 @@ class MovieModel {
     return '${AppConstants.tmdbBackdropBaseUrl}$backdropPath';
   }
 
-  String get backdropUrl => fullBackdropUrl;
-
   /// Obtener la lista de nombres de géneros en español garantizando que nunca quede vacía
   /// si la película cuenta con genreIds de TMDB o catálogo base.
   List<String> get displayGenres {

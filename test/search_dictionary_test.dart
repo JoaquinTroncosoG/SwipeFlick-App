@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:swipeflick/core/config/env_config.dart';
 import 'package:swipeflick/core/constants/app_constants.dart';
 import 'package:swipeflick/core/utils/search_dictionary_helper.dart';
 import 'package:swipeflick/core/utils/security_helper.dart';
@@ -20,11 +21,11 @@ import 'package:swipeflick/data/services/rate_limit_service.dart';
 void main() {
   group('SearchDictionaryHelper & Version Tracking Tests', () {
     test('Control de versión y contador de cambios actualizado', () {
-      expect(AppConstants.appVersion, '1.30.0');
-      expect(AppConstants.changeCounter, 31);
-      expect(AppConstants.appVersionDisplay, contains('v1.30.0'));
-      expect(AppConstants.appVersionDisplay, contains('Cambio #31'));
-      expect(AppConstants.changeLog.length, 32);
+      expect(AppConstants.appVersion, '1.31.0');
+      expect(AppConstants.changeCounter, 32);
+      expect(AppConstants.appVersionDisplay, contains('v1.31.0'));
+      expect(AppConstants.appVersionDisplay, contains('Cambio #32'));
+      expect(AppConstants.changeLog.length, 33);
     });
 
     test('Normalización diacrítica elimina tildes y diacríticos correctamente', () {
@@ -295,14 +296,21 @@ void main() {
       expect(sent, isTrue);
     });
 
-    test('TmdbService tiene clave de TMDB activa y catálogo en vivo habilitado por defecto', () async {
-      SharedPreferences.setMockInitialValues({});
+    test('TmdbService usa EnvConfig y permite asignar clave en memoria para catálogo en vivo', () async {
+      SharedPreferences.setMockInitialValues({'tmdb_api_key_custom': 'legacy_plain_key'});
       final tmdb = TmdbService();
       await tmdb.init();
 
-      expect(TmdbService.defaultApiKey.isNotEmpty, true);
-      expect(tmdb.effectiveApiKey.isNotEmpty, true);
+      // Debe purgar claves heredadas guardadas en texto plano en SharedPreferences
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('tmdb_api_key_custom'), isNull);
+
+      expect(TmdbService.defaultApiKey, EnvConfig.tmdbApiKey);
+      expect(tmdb.hasApiKey, EnvConfig.hasTmdb);
+
+      await tmdb.setApiKey('mock_tmdb_key_from_test');
       expect(tmdb.hasApiKey, true);
+      expect(tmdb.effectiveApiKey, 'mock_tmdb_key_from_test');
     });
 
     test('CinemaSnackBar está configurado con 5 segundos de duración por defecto', () {
@@ -593,11 +601,6 @@ void main() {
       expect(shortTtlWindow.isAfter(DateTime.now().toUtc()), true);
     });
 
-    test('Anuncios emergentes desactivados por defecto para fase previa a Play Store', () {
-      expect(AppConstants.enableInterstitialAds, false);
-      expect(AppConstants.adIntervalMovieSwipes, 12);
-    });
-
     test('Persistencia y fusión bidireccional inteligente de matches y favoritos', () {
       final localMatches = [
         const MovieModel(id: 101, title: 'Inception', overview: 'A thief steals corporate secrets', rating: 8.8),
@@ -626,9 +629,16 @@ void main() {
       expect(merged.firstWhere((m) => m.id == 101).title, 'Inception');
     });
 
-    test('TmdbService provee método getTrendingMoviesPage para paginación extendida', () {
+    test('TmdbService provee método getTrendingMoviesPage con fallback seguro sin API Key', () async {
+      SharedPreferences.setMockInitialValues({});
       final tmdb = TmdbService();
-      expect(tmdb.hasApiKey, true);
+      await tmdb.init();
+
+      final movies = await tmdb.getTrendingMoviesPage(page: 1);
+      expect(movies, isA<List<MovieModel>>());
+      if (!tmdb.hasApiKey) {
+        expect(movies, isEmpty);
+      }
     });
   });
 }

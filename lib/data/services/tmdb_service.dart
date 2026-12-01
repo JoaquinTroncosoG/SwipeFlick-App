@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/config/env_config.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/utils/search_dictionary_helper.dart';
 import '../models/genre_model.dart';
@@ -16,35 +17,22 @@ class TmdbService {
   static const String _apiKeyPrefKey = 'tmdb_api_key_custom';
   static const Duration _cacheTtl = Duration(hours: 24);
 
-  /// Clave API predeterminada de TMDB obfuscada (XOR 0x3F) para habilitar el catálogo completo de películas
-  static String get defaultApiKey {
-    const fromEnv = String.fromEnvironment('TMDB_API_KEY', defaultValue: '');
-    if (fromEnv.isNotEmpty) return fromEnv;
-    try {
-      const xorBytes = [
-        11, 90, 11, 11, 91, 6, 15, 13, 6, 93, 14, 13, 8, 15, 94, 8, 10, 8, 92, 91, 91, 92, 8, 9, 9, 94, 14, 93, 92, 93, 9, 12
-      ];
-      return String.fromCharCodes(xorBytes.map((b) => b ^ 0x3F));
-    } catch (_) {
-      return '';
-    }
-  }
+  /// Clave de API v3 de TMDB cargada desde `.env` (`TMDB_API_KEY`).
+  static String get defaultApiKey => EnvConfig.tmdbApiKey;
 
   String? _customApiKey;
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
-    _customApiKey = prefs.getString(_apiKeyPrefKey);
-  }
-
-  Future<void> setApiKey(String key) async {
-    final prefs = await SharedPreferences.getInstance();
-    _customApiKey = key.trim().isEmpty ? null : key.trim();
-    if (_customApiKey != null) {
-      await prefs.setString(_apiKeyPrefKey, _customApiKey!);
-    } else {
+    // Purgar de SharedPreferences cualquier clave API guardada en texto plano en versiones previas
+    if (prefs.containsKey(_apiKeyPrefKey)) {
       await prefs.remove(_apiKeyPrefKey);
     }
+  }
+
+  /// Asigna una clave de API en memoria (uso interno / pruebas).
+  Future<void> setApiKey(String key) async {
+    _customApiKey = key.trim().isEmpty ? null : key.trim();
   }
 
   String? get apiKey => _customApiKey;
@@ -224,7 +212,7 @@ class TmdbService {
       final startPage = 1 + dailyPageOffset;
 
       final provTag = providerIds.isNotEmpty ? '_p${providerIds.join("-")}' : '';
-      final streamingTag = effectiveStreamingOnly ? '_stream_${region}${provTag}_' : '_all_';
+      final streamingTag = effectiveStreamingOnly ? '_stream_$region${provTag}_' : '_all_';
       final cacheKey = _getDailyCacheKey('disc_${genreIds.join("_")}_${streamingTag}p${pages}_s$startPage');
       final cached = await _getFromCache(cacheKey);
       if (cached != null) {

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/genre_model.dart';
 import '../models/movie_model.dart';
 import '../models/room_model.dart';
+import '../../core/config/env_config.dart';
 import '../../core/utils/security_helper.dart';
 
 enum MongoDbStatus {
@@ -18,25 +19,11 @@ enum MongoDbStatus {
 class MongoDbService extends ChangeNotifier {
   static const String _prefUriKey = 'mongodb_uri';
 
-  /// Cadena de conexión predeterminada configurada para SwipeFlick (con fallback seguro)
+  /// Cadena de conexión predeterminada cargada desde `.env` (`MONGODB_URI`).
   static String get defaultUri {
-    const fromEnv = String.fromEnvironment('MONGODB_URI', defaultValue: '');
-    if (fromEnv.isNotEmpty) return _normalizeUri(fromEnv);
-    try {
-      const xorBytes = [
-        82, 80, 81, 88, 80, 91, 93, 20, 76, 77, 73, 5, 16, 16, 85, 80, 94, 78,
-        74, 86, 81, 14, 75, 77, 80, 81, 92, 80, 76, 80, 96, 91, 93, 96, 74, 76,
-        90, 77, 5, 7, 109, 110, 15, 101, 87, 105, 11, 122, 75, 113, 117, 14, 70,
-        15, 10, 127, 76, 72, 86, 79, 90, 77, 89, 83, 86, 92, 84, 17, 71, 90, 77,
-        71, 87, 69, 69, 17, 82, 80, 81, 88, 80, 91, 93, 17, 81, 90, 75, 16, 76,
-        72, 86, 79, 90, 89, 83, 86, 92, 84, 0, 77, 90, 75, 77, 70, 104, 77, 86,
-        75, 90, 76, 2, 75, 77, 74, 90, 25, 72, 2, 82, 94, 85, 80, 77, 86, 75, 70
-      ];
-      final decoded = String.fromCharCodes(xorBytes.map((b) => b ^ 0x3F));
-      return _normalizeUri(decoded);
-    } catch (_) {
-      return '';
-    }
+    final fromEnv = EnvConfig.mongodbUri;
+    if (fromEnv.isEmpty) return '';
+    return _normalizeUri(fromEnv);
   }
 
   /// Asegura los parámetros óptimos para la conexión a MongoDB Atlas (safeAtlas y cifrado)
@@ -51,10 +38,11 @@ class MongoDbService extends ChangeNotifier {
   }
 
   String? _uri;
-  String _dbName = const String.fromEnvironment('MONGODB_DBNAME', defaultValue: 'swipeflick');
+  String _dbName = EnvConfig.mongodbDbName;
   Db? _db;
   MongoDbStatus _status = MongoDbStatus.unconfigured;
   String? _lastError;
+  bool _explicitlyUnconfigured = false;
 
   /// Devuelve la URI con las credenciales enmascaradas para proteger la seguridad en logs e interfaz
   String? get uri {
@@ -75,20 +63,23 @@ class MongoDbService extends ChangeNotifier {
   /// Asegura que la base de datos esté conectada, reconectando automáticamente si es necesario
   Future<bool> ensureConnected() async {
     if (isConnected) return true;
+    if (_explicitlyUnconfigured && !isConfigured) return false;
     final target = (_uri != null && _uri!.trim().isNotEmpty) ? _uri! : defaultUri;
     if (target.isEmpty) return false;
     return await connect(uri: target, dbName: _dbName);
   }
 
-  /// Inicializa el servicio usando la configuración interna segura o variables de entorno
+  /// Inicializa el servicio usando la configuración de `.env` / `--dart-define`.
   Future<void> init() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final savedUri = prefs.getString(_prefUriKey);
       if (savedUri != null && savedUri.trim().isEmpty) {
         // En entorno de tests o modo desacoplado explícito, respetar estado no configurado
+        _explicitlyUnconfigured = true;
         _uri = null;
       } else {
+        _explicitlyUnconfigured = false;
         _uri = defaultUri;
       }
 
@@ -97,7 +88,7 @@ class MongoDbService extends ChangeNotifier {
         await prefs.remove(_prefUriKey);
       }
 
-      _dbName = const String.fromEnvironment('MONGODB_DBNAME', defaultValue: 'swipeflick');
+      _dbName = EnvConfig.mongodbDbName;
 
       if (_uri != null && _uri!.trim().isNotEmpty) {
         // Conexión no bloqueante en background al iniciar
@@ -113,10 +104,11 @@ class MongoDbService extends ChangeNotifier {
     }
   }
 
-  /// Guarda credenciales y conecta (uso exclusivo interno)
+  /// Guarda credenciales en memoria y conecta (uso interno / pruebas).
   Future<bool> saveCredentials({required String uri, required String dbName}) async {
     _uri = uri.trim();
-    _dbName = dbName.trim().isEmpty ? 'swipeflick' : dbName.trim();
+    _dbName = dbName.trim().isEmpty ? EnvConfig.mongodbDbName : dbName.trim();
+    _explicitlyUnconfigured = _uri!.isEmpty;
 
     if (_uri!.isEmpty) {
       await disconnect();
@@ -208,29 +200,6 @@ class MongoDbService extends ChangeNotifier {
       _db = null;
       _status = MongoDbStatus.disconnected;
       notifyListeners();
-    }
-  }
-
-  /// Prueba una cadena de conexión sin guardarla
-  Future<bool> testConnection(String candidateUri) async {
-    if (candidateUri.trim().isEmpty) return false;
-    Db? testDb;
-    try {
-      final target = _normalizeUri(candidateUri);
-      testDb = await Db.create(target).timeout(const Duration(seconds: 8));
-      final isSecure = target.startsWith('mongodb+srv://') ||
-          target.contains('ssl=true') ||
-          target.contains('tls=true');
-      await testDb.open(secure: isSecure).timeout(const Duration(seconds: 10));
-      final connected = testDb.isConnected;
-      await testDb.close();
-      return connected;
-    } catch (e) {
-      debugPrint('[MongoDB] Error en testConnection: $e');
-      try {
-        await testDb?.close();
-      } catch (_) {}
-      return false;
     }
   }
 
@@ -942,20 +911,6 @@ class MongoDbService extends ChangeNotifier {
     }
   }
 
-  /// Elimina una sala grupal de MongoDB Atlas al cerrarse o terminar
-  Future<bool> deleteRoom(String code) async {
-    if (!isConnected || _db == null) return false;
-    final cleanCode = code.trim().toUpperCase();
-    try {
-      final collection = _db!.collection('rooms');
-      final res = await collection.deleteOne(where.eq('code', cleanCode));
-      return res.isSuccess;
-    } catch (e) {
-      debugPrint('[MongoDB] Error al eliminar sala: $e');
-      return false;
-    }
-  }
-
   /// Elimina a un participante de una sala grupal en MongoDB Atlas.
   /// Si era el último integrante, la sala se borra inmediatamente de Atlas.
   Future<bool> removeMemberFromRoom({
@@ -1130,32 +1085,6 @@ class MongoDbService extends ChangeNotifier {
       return result.isSuccess;
     } catch (e) {
       debugPrint('[MongoDB] Error al guardar historial de matches en Atlas: $e');
-      return false;
-    }
-  }
-
-  /// Sincronizar o guardar estado básico de una sala (retrocompatibilidad)
-  Future<bool> syncRoom(Map<String, dynamic> roomData) async {
-    if (!isConnected || _db == null) return false;
-    try {
-      final collection = _db!.collection('rooms');
-      final code = roomData['code'];
-      if (code == null) return false;
-
-      await collection.updateOne(
-        where.eq('code', code),
-        modify
-            .set('code', code)
-            .set('name', roomData['name'])
-            .set('hostId', roomData['hostId'])
-            .set('phase', roomData['phase'])
-            .set('membersCount', roomData['membersCount'])
-            .set('updatedAt', DateTime.now().toIso8601String()),
-        upsert: true,
-      );
-      return true;
-    } catch (e) {
-      debugPrint('[MongoDB] Error al sincronizar sala: $e');
       return false;
     }
   }

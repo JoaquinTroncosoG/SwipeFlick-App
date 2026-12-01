@@ -22,7 +22,7 @@ class FavoritesScreen extends StatefulWidget {
 class _FavoritesScreenState extends State<FavoritesScreen> {
   int _selectedTab = 0; // 0: Mi Lista, 1: Historial de Matches
 
-  Future<void> _confirmClearAll(BuildContext context) async {
+  Future<void> _confirmClearAll() async {
     final favService = context.read<FavoritesService>();
     final isMatchesTab = _selectedTab == 1;
     final title = isMatchesTab ? '¿Borrar todo el historial?' : '¿Vaciar tu lista?';
@@ -98,7 +98,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              onPressed: () => _confirmClearAll(context),
+              onPressed: _confirmClearAll,
             ),
         ],
       ),

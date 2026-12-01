@@ -29,9 +29,9 @@ SwipeFlick es una aplicación móvil desarrollada en **Flutter + Dart**, siguien
    - Historial de películas coincidentes de sesiones individuales y grupales.
 
 4. **Perfil y Configuración**:
-   - Gestión de cuenta y modo invitado sin fricción.
-   - Soporte para TMDB API Key propia (con fallback offline completo y caché local de 24 horas).
-   - Estado de sincronización en tiempo real con Supabase.
+   - Gestión de cuenta con autenticación por correo (OTP) vía Brevo.
+   - Integración con TMDB API v3 (con fallback offline completo y caché local de 24 horas).
+   - Persistencia y sincronización en tiempo real con MongoDB Atlas.
 
 ---
 
@@ -68,10 +68,10 @@ Proyecto/
 │   │       ├── favorites/       # Biblioteca y Lista de Deseos
 │   │       ├── home/            # Home con Hero Banner, Búsqueda en tiempo real y Tendencias
 │   │       ├── movie_detail/    # Ficha completa, JustWatch streaming, Reseñas
-│   │       ├── profile/         # Perfil, Conexiones TMDB y Supabase
+│   │       ├── profile/         # Perfil, País del catálogo y Seguridad
 │   │       ├── room/            # Salas: Creación, Lobby, Fase 1 Categorías, Fase 2 Películas, Match
 │   │       ├── shell/           # Navigation Bar de 5 pestañas
-│   │       └── swipe/           # Modo Individual de 2 pasos + Anuncios
+│   │       └── swipe/           # Modo Individual de 2 pasos
 │   └── main.dart                # Punto de entrada MultiProvider
 └── test/
     ├── room_matching_test.dart  # Tests unitarios del motor de salas y randomizer
@@ -91,19 +91,27 @@ Proyecto/
    ```bash
    cd Proyecto
    ```
-2. Obtener las dependencias:
+2. Configurar las variables de entorno en `.env`:
+   - Si no existe `.env`, copia `.env.example` a `.env` y completa tus credenciales (`MONGODB_URI`, `TMDB_API_KEY`, `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `APP_SECRET_PEPPER`).
+3. Obtener las dependencias:
    ```bash
    flutter pub get
    ```
-3. Ejecutar los tests para verificar la integridad del código:
+4. Ejecutar los tests para verificar la integridad del código:
    ```bash
    flutter test
    ```
-4. Lanzar la aplicación:
+   *(O en PowerShell con `.env`: `.\scripts\test.ps1 -WithEnv`)*
+5. Lanzar la aplicación con `.env`:
    ```bash
-   flutter run
+   flutter run --dart-define-from-file=.env
    ```
-   *(o `flutter run -d edge` para probar rápidamente en el navegador web)*
+   *(O en PowerShell: `.\scripts\run.ps1`, o presionando **F5** en VS Code / Antigravity)*
+6. Compilar APK Release local con `.env`:
+   ```bash
+   flutter build apk --release --dart-define-from-file=.env
+   ```
+   *(O en PowerShell: `.\scripts\build_apk.ps1`)*
 
 ---
 

@@ -42,6 +42,8 @@ class _RoomPhase2MoviesScreenState extends State<RoomPhase2MoviesScreen> {
     final roomService = context.read<RoomService>();
     final room = roomService.currentRoom;
     final tmdb = context.read<TmdbService>();
+    final favsService = context.read<FavoritesService>();
+    final mongo = context.read<MongoDbService>();
     final currentUser = context.read<AuthService>().currentUser;
     final isHost = currentUser != null && room != null && room.hostId == currentUser.id;
 
@@ -102,19 +104,15 @@ class _RoomPhase2MoviesScreenState extends State<RoomPhase2MoviesScreen> {
       }
 
       // A. Mi Lista y matches locales del anfitrión
-      try {
-        final favsService = context.read<FavoritesService>();
-        for (final m in favsService.favorites) {
-          addExcluded(m.id, m.title);
-        }
-        for (final m in favsService.matchesHistory) {
-          addExcluded(m.id, m.title);
-        }
-      } catch (_) {}
+      for (final m in favsService.favorites) {
+        addExcluded(m.id, m.title);
+      }
+      for (final m in favsService.matchesHistory) {
+        addExcluded(m.id, m.title);
+      }
 
       // B. Consultar favoritos y matches de cada miembro en MongoDB Atlas
       try {
-        final mongo = context.read<MongoDbService>();
         final memberEmails = room.members
             .map((m) => m.email)
             .where((e) => e.isNotEmpty)

@@ -16,7 +16,6 @@ import '../../../../data/services/auth_service.dart';
 import '../../../../data/services/favorites_service.dart';
 import '../../../../data/services/tmdb_service.dart';
 import '../../movie_detail/screens/movie_detail_screen.dart';
-import 'ad_interstitial_dialog.dart';
 
 enum SoloSwipeStep {
   categories, // Paso 1: Swipe de Categorías
@@ -43,7 +42,6 @@ class _SoloSwipeScreenState extends State<SoloSwipeScreen> {
 
   List<MovieModel> _movieDeck = [];
   int _movieDeckIndex = 0;
-  int _swipesCountSinceLastAd = 0;
   bool _isLoading = false;
 
   @override
@@ -86,6 +84,7 @@ class _SoloSwipeScreenState extends State<SoloSwipeScreen> {
     setState(() => _isLoading = true);
     final tmdb = context.read<TmdbService>();
     final currentUser = context.read<AuthService>().currentUser;
+    final favsService = context.read<FavoritesService>();
     final userCountry = currentUser?.country ?? 'CL';
     final genreIds = _approvedGenres.map((g) => g.id).toList();
     final pagesToFetch = _excludeMatches ? 4 : 3;
@@ -97,10 +96,10 @@ class _SoloSwipeScreenState extends State<SoloSwipeScreen> {
       providerIds: _selectedProviderIds,
       region: userCountry,
     );
+    if (!mounted) return;
 
     // Si activó excluir matches/vistas en solitario: blindaje estricto por ID y título normalizado
     if (_excludeMatches) {
-      final favsService = context.read<FavoritesService>();
       final excludedMovieIds = <int>{};
       final excludedTitles = <String>{};
 
@@ -137,7 +136,6 @@ class _SoloSwipeScreenState extends State<SoloSwipeScreen> {
     if (_movieDeckIndex >= _movieDeck.length) return;
 
     final swipedMovie = _movieDeck[_movieDeckIndex];
-    _swipesCountSinceLastAd++;
 
     if (approved) {
       // ¡Aprobó una película! Guardar en historial de matches y abrir resultado
@@ -149,23 +147,6 @@ class _SoloSwipeScreenState extends State<SoloSwipeScreen> {
     setState(() {
       _movieDeckIndex++;
     });
-
-    // Comprobar monetización: mostrar anuncio cada 12 swipes (solo si están habilitados para producción)
-    if (AppConstants.enableInterstitialAds && _swipesCountSinceLastAd >= AppConstants.adIntervalMovieSwipes) {
-      _swipesCountSinceLastAd = 0;
-      _showInterstitialAd();
-    }
-  }
-
-  void _showInterstitialAd() {
-    if (!AppConstants.enableInterstitialAds) return;
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => AdInterstitialDialog(
-        onAdClosed: () => Navigator.of(context).pop(),
-      ),
-    );
   }
 
   void _openMovieResult(MovieModel movie) {

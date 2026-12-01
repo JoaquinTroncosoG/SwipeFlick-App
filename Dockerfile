@@ -18,14 +18,22 @@ COPY . .
 
 # Argumentos de compilación opcionales para inyección segura de variables
 ARG MONGODB_URI=""
+ARG MONGODB_DBNAME="swipeflick"
+ARG TMDB_API_KEY=""
 ARG BREVO_API_KEY=""
-ARG BREVO_SENDER_EMAIL="joaquin1troncoso@gmail.com"
+ARG BREVO_SENDER_EMAIL=""
+ARG BREVO_SENDER_NAME="SwipeFlick"
+ARG APP_SECRET_PEPPER=""
 
 # Compilar la aplicación web optimizada para producción
 RUN flutter build web --release \
     --dart-define=MONGODB_URI=${MONGODB_URI} \
+    --dart-define=MONGODB_DBNAME=${MONGODB_DBNAME} \
+    --dart-define=TMDB_API_KEY=${TMDB_API_KEY} \
     --dart-define=BREVO_API_KEY=${BREVO_API_KEY} \
-    --dart-define=BREVO_SENDER_EMAIL=${BREVO_SENDER_EMAIL}
+    --dart-define=BREVO_SENDER_EMAIL=${BREVO_SENDER_EMAIL} \
+    --dart-define=BREVO_SENDER_NAME=${BREVO_SENDER_NAME} \
+    --dart-define=APP_SECRET_PEPPER=${APP_SECRET_PEPPER}
 
 # ==========================================
 # STAGE 2: Servidor Web NGINX de Alto Rendimiento

@@ -105,15 +105,6 @@ class RateLimitService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Restablece para pruebas o soporte
-  Future<void> reset() async {
-    _failedAttempts = 0;
-    _lockoutUntil = null;
-    _consecutiveLockouts = 0;
-    await _persistState();
-    notifyListeners();
-  }
-
   Future<void> _persistState() async {
     try {
       final prefs = await SharedPreferences.getInstance();

@@ -61,8 +61,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return CinemaAvatar.getAvatarImageProvider(url);
   }
 
+  Future<void> _updateAvatarAndSync({
+    required BuildContext hostContext,
+    required AuthService auth,
+    required MongoDbService mongoService,
+    required String newAvatarUrl,
+    required String successMessage,
+  }) async {
+    await auth.updateAvatarUrl(newAvatarUrl);
+    if (auth.currentUser != null &&
+        (mongoService.isConnected || await mongoService.ensureConnected())) {
+      await mongoService.updateUserProfile(
+        email: auth.currentUser!.email,
+        avatarUrl: newAvatarUrl,
+      );
+    }
+    if (!hostContext.mounted) return;
+    CinemaSnackBar.show(
+      hostContext,
+      successMessage,
+      duration: const Duration(seconds: 5),
+    );
+  }
+
   void _showAvatarPicker(BuildContext context) {
     final auth = context.read<AuthService>();
+    final mongoService = context.read<MongoDbService>();
     final currentAvatar = auth.currentUser?.avatarUrl ?? '';
     final urlController = TextEditingController();
 
@@ -100,7 +124,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   const SizedBox(height: 8),
 
-                  // BOTÓN DE ACCESO A GALERÍA LOCAL DEL DISPOSITIVO (REQUERIMIENTO 4)
+                  // BOTÓN DE ACCESO A GALERÍA LOCAL DEL DISPOSITIVO
                   CinemaButton(
                     text: 'Elegir desde tu Galería de Fotos',
                     icon: Icons.photo_library_rounded,
@@ -118,21 +142,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         if (pickedImage != null) {
                           final bytes = await pickedImage.readAsBytes();
                           final base64Image = 'data:image/jpeg;base64,${base64Encode(bytes)}';
-                          await auth.updateAvatarUrl(base64Image);
-                          if (context.mounted) {
-                            final mongoService = context.read<MongoDbService>();
-                            if (auth.currentUser != null && (mongoService.isConnected || await mongoService.ensureConnected())) {
-                              await mongoService.updateUserProfile(
-                                email: auth.currentUser!.email,
-                                avatarUrl: base64Image,
-                              );
-                            }
-                            CinemaSnackBar.show(
-                              context,
-                              '¡Foto de perfil actualizada y visible en tus salas! 📸',
-                              duration: const Duration(seconds: 5),
-                            );
-                          }
+                          if (!context.mounted) return;
+                          await _updateAvatarAndSync(
+                            hostContext: context,
+                            auth: auth,
+                            mongoService: mongoService,
+                            newAvatarUrl: base64Image,
+                            successMessage: '¡Foto de perfil actualizada y visible en tus salas! 📸',
+                          );
                         }
                       } catch (e) {
                         if (context.mounted) {
@@ -157,28 +174,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       itemCount: _presetAvatars.length,
-                      separatorBuilder: (context, index) => const SizedBox(width: 12),
-                      itemBuilder: (context, index) {
+                      separatorBuilder: (_, __) => const SizedBox(width: 12),
+                      itemBuilder: (_, index) {
                         final item = _presetAvatars[index];
                         final isSelected = item['url'] == currentAvatar;
                         return GestureDetector(
                           onTap: () async {
                             final selectedUrl = item['url']!;
-                            await auth.updateAvatarUrl(selectedUrl);
-                            if (context.mounted) {
-                              final mongoService = context.read<MongoDbService>();
-                              if (auth.currentUser != null && (mongoService.isConnected || await mongoService.ensureConnected())) {
-                                await mongoService.updateUserProfile(
-                                  email: auth.currentUser!.email,
-                                  avatarUrl: selectedUrl,
-                                );
-                              }
-                            }
                             Navigator.of(ctx).pop();
-                            CinemaSnackBar.show(
-                              context,
-                              'Foto de perfil actualizada a ${item['name']}',
-                              duration: const Duration(seconds: 5),
+                            await _updateAvatarAndSync(
+                              hostContext: context,
+                              auth: auth,
+                              mongoService: mongoService,
+                              newAvatarUrl: selectedUrl,
+                              successMessage: 'Foto de perfil actualizada a ${item['name']}',
                             );
                           },
                           child: Column(
@@ -232,23 +241,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         onPressed: () async {
                           final val = urlController.text.trim();
                           if (val.isNotEmpty && (val.startsWith('http') || val.startsWith('data:image/'))) {
-                            await auth.updateAvatarUrl(val);
-                            if (context.mounted) {
-                              final mongoService = context.read<MongoDbService>();
-                              if (auth.currentUser != null && (mongoService.isConnected || await mongoService.ensureConnected())) {
-                                await mongoService.updateUserProfile(
-                                  email: auth.currentUser!.email,
-                                  avatarUrl: val,
-                                );
-                              }
-                            }
                             Navigator.of(ctx).pop();
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                backgroundColor: AppColors.surfaceElevated,
-                                content: Text('Foto de perfil actualizada y sincronizada'),
-                                duration: Duration(seconds: 2),
-                              ),
+                            await _updateAvatarAndSync(
+                              hostContext: context,
+                              auth: auth,
+                              mongoService: mongoService,
+                              newAvatarUrl: val,
+                              successMessage: 'Foto de perfil actualizada y sincronizada',
                             );
                           }
                         },

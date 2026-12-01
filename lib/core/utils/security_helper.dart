@@ -1,9 +1,10 @@
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
+import '../config/env_config.dart';
 
 class SecurityHelper {
-  // Sal secreta interna para reforzar la entropía criptográfica
-  static const String _appSecretPepper = 'SwipeFlick_Secure_Pepper_9a8b7c6d5e4f3a2b1c';
+  // Sal secreta interna cargada desde .env (APP_SECRET_PEPPER)
+  static String get _appSecretPepper => EnvConfig.appSecretPepper;
 
   // Expresión regular estricta para correos válidos
   static final RegExp _emailRegExp = RegExp(

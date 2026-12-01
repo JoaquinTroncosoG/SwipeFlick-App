@@ -36,9 +36,9 @@ class MajorStreamingProvider {
 class AppConstants {
   static const String appName = 'SwipeFlick';
   static const String appTagline = 'Descubre qué ver hoy, solo o con amigos';
-  static const String appVersion = '1.30.0';
-  static const int changeCounter = 31;
-  static const String appVersionDisplay = 'v1.30.0 • Cambio #31';
+  static const String appVersion = '1.31.0';
+  static const int changeCounter = 32;
+  static const String appVersionDisplay = 'v1.31.0 • Cambio #32';
 
   /// Registro histórico de iteraciones y cambios desarrollados
   static const List<Map<String, String>> changeLog = [
@@ -202,6 +202,11 @@ class AppConstants {
       'title': 'TTL Condicional en Atlas, Verificación Obligatoria y Publicación Confiable',
       'description': 'Incorporación de partialFilterExpression en el índice TTL de MongoDB Atlas (las cuentas verificadas quedan blindadas e inmunes a borrados, mientras que las cuentas no verificadas mantienen el límite estricto de 30 minutos contra spam); verificación obligatoria de estado activo en registro y bloqueo de inicio de sesión en cuentas pendientes de validación OTP; reintentos automáticos de conexión a Atlas; y publicación robusta de releases en GitHub Actions sin pérdida de tags ni descargas 404.',
     },
+    {
+      'version': '1.31.0 (Cambio #32)',
+      'title': 'Arquitectura .env Centralizada y Limpieza Integral de Dependencias',
+      'description': 'Centralización de todas las credenciales y configuración en EnvConfig mediante archivo .env (--dart-define-from-file=.env) eliminando claves ofuscadas y datos hardcodeados del código fuente; soporte completo en CI/CD y Render para TMDB_API_KEY y APP_SECRET_PEPPER; remoción de dependencias sin usar (cached_network_image, cupertino_icons), código muerto y diálogo mockup de anuncios; y corrección total de avisos del analizador estático.',
+    },
   ];
 
   // Países Soportados para Catálogo y Streaming
@@ -273,22 +278,13 @@ class AppConstants {
   // TMDB URLs
   static const String tmdbImageBaseUrl = 'https://image.tmdb.org/t/p/w500';
   static const String tmdbBackdropBaseUrl = 'https://image.tmdb.org/t/p/w780';
-  static const String tmdbOriginalImageUrl = 'https://image.tmdb.org/t/p/original';
 
   // JustWatch Attribution (Obligatorio por términos de TMDB)
   static const String justWatchAttribution = 'Datos de streaming suministrados por JustWatch vía TMDB';
-  static const String justWatchUrl = 'https://www.justwatch.com';
 
   // Configuración de Salas
   static const List<int> allowedRoomCapacities = [2, 5, 10, 20];
   static const List<int> allowedMatchThresholds = [1, 2, 3, 4, 5];
   static const int defaultMaxMembers = 5;
   static const int defaultMatchThreshold = 2;
-  static const Duration roomCodeExpiration = Duration(minutes: 30);
-  static const Duration roomAutoDestroyDuration = Duration(minutes: 5);
-
-  // Anuncios (Monetización Freemium - Solo en modo Individual)
-  static const bool enableInterstitialAds = false; // Desactivado temporalmente mientras la app no esté publicada en Google Play Store
-  static const int adIntervalMovieSwipes = 12; // Cada 12 swipes
-  static const int adCountdownSeconds = 5;      // 5 segundos para cerrar
 }

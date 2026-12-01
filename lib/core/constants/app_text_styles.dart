@@ -41,13 +41,6 @@ class AppTextStyles {
       );
 
   // Body & UI (Inter)
-  static TextStyle get bodyLarge => GoogleFonts.inter(
-        fontSize: 15,
-        fontWeight: FontWeight.normal,
-        color: AppColors.textPrimary,
-        height: 1.5,
-      );
-
   static TextStyle get bodyMedium => GoogleFonts.inter(
         fontSize: 14,
         fontWeight: FontWeight.normal,

@@ -296,7 +296,7 @@ class RoomLobbyScreen extends StatelessWidget {
               ],
               const SizedBox(height: 28),
 
-              // Lista de Participantes Conectados (Supabase Presence)
+              // Lista de Participantes Conectados (MongoDB Atlas)
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [

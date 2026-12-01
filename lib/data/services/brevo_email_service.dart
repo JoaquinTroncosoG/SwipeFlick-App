@@ -2,39 +2,24 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/config/env_config.dart';
 
-/// Servicio de integración oficial con Brevo (anteriormente Sendinblue)
-/// Permite el envío de correos transaccionales (bienvenida, confirmación de contraseña, invitaciones a salas).
+/// Servicio de integración oficial con Brevo (anteriormente Sendinblue).
+/// Permite el envío de correos transaccionales (bienvenida, confirmación de contraseña, verificación OTP).
 class BrevoEmailService extends ChangeNotifier {
   static const String _brevoApiUrl = 'https://api.brevo.com/v3/smtp/email';
   static const String _prefApiKey = 'brevo_api_key';
   static const String _prefSenderEmail = 'brevo_sender_email';
   static const String _prefSenderName = 'brevo_sender_name';
 
-  /// Clave de API de Brevo configurada por entorno o con fallback seguro
-  static String get defaultApiKey {
-    const fromEnv = String.fromEnvironment('BREVO_API_KEY', defaultValue: '');
-    if (fromEnv.isNotEmpty) return fromEnv;
-    try {
-      const xorBytes = [
-        34, 49, 63, 35, 41, 51, 56, 119, 106, 59, 99, 57, 111, 59, 60, 98,
-        98, 106, 111, 63, 109, 107, 63, 108, 105, 63, 107, 62, 98, 57, 109, 110,
-        99, 59, 106, 57, 56, 104, 107, 99, 104, 62, 98, 98, 106, 106, 98, 109,
-        104, 108, 109, 105, 104, 99, 63, 56, 62, 57, 98, 57, 99, 57, 59, 98,
-        110, 104, 98, 107, 63, 62, 62, 104, 119, 47, 40, 25, 106, 47, 3, 52,
-        16, 46, 52, 11, 56, 30, 14, 32, 30
-      ];
-      return String.fromCharCodes(xorBytes.map((b) => b ^ 0x5A));
-    } catch (_) {
-      return '';
-    }
-  }
+  /// Clave de API de Brevo cargada desde `.env` (`BREVO_API_KEY`).
+  static String get defaultApiKey => EnvConfig.brevoApiKey;
 
   String? _apiKey;
-  static const String defaultSenderEmail = 'joaquin1troncoso@gmail.com';
-  String _senderEmail = const String.fromEnvironment('BREVO_SENDER_EMAIL', defaultValue: defaultSenderEmail);
-  String _senderName = 'SwipeFlick';
+  String _senderEmail = EnvConfig.brevoSenderEmail;
+  String _senderName = EnvConfig.brevoSenderName;
   String? _lastError;
+  bool _explicitlyUnconfigured = false;
 
   String? get apiKey => _apiKey;
   String get senderEmail => _senderEmail;
@@ -45,48 +30,44 @@ class BrevoEmailService extends ChangeNotifier {
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     final savedKey = prefs.getString(_prefApiKey);
-    if (savedKey != null && savedKey.trim().isNotEmpty) {
-      _apiKey = savedKey.trim();
-    } else if (savedKey == null && defaultApiKey.isNotEmpty) {
-      _apiKey = defaultApiKey;
-    } else {
+
+    if (savedKey != null && savedKey.trim().isEmpty) {
+      // En entorno de tests, respetar modo simulación explícito
+      _explicitlyUnconfigured = true;
       _apiKey = '';
+    } else {
+      _explicitlyUnconfigured = false;
+      _apiKey = defaultApiKey;
     }
 
-    final savedSender = prefs.getString(_prefSenderEmail);
-    if (savedSender != null &&
-        savedSender.trim().isNotEmpty &&
-        !savedSender.contains('noreply@swipeflick.app')) {
-      _senderEmail = savedSender.trim();
-    } else {
-      _senderEmail = const String.fromEnvironment('BREVO_SENDER_EMAIL', defaultValue: defaultSenderEmail);
-      await prefs.setString(_prefSenderEmail, _senderEmail);
+    // Purgar de SharedPreferences cualquier credencial en texto plano guardada en versiones previas
+    if (savedKey != null && savedKey.isNotEmpty) {
+      await prefs.remove(_prefApiKey);
     }
-    _senderName = prefs.getString(_prefSenderName) ?? 'SwipeFlick';
+    if (prefs.containsKey(_prefSenderEmail)) {
+      await prefs.remove(_prefSenderEmail);
+    }
+    if (prefs.containsKey(_prefSenderName)) {
+      await prefs.remove(_prefSenderName);
+    }
+
+    _senderEmail = EnvConfig.brevoSenderEmail;
+    _senderName = EnvConfig.brevoSenderName;
     notifyListeners();
   }
 
+  /// Configura credenciales de Brevo en memoria (uso interno / pruebas).
   Future<void> setCredentials({
     required String apiKey,
     required String senderEmail,
     String? senderName,
   }) async {
-    final prefs = await SharedPreferences.getInstance();
     _apiKey = apiKey.trim().isEmpty ? null : apiKey.trim();
-    _senderEmail = (senderEmail.trim().isEmpty || senderEmail.contains('noreply@swipeflick.app'))
-        ? defaultSenderEmail
-        : senderEmail.trim();
+    _explicitlyUnconfigured = _apiKey == null;
+    _senderEmail = senderEmail.trim();
     if (senderName != null && senderName.trim().isNotEmpty) {
       _senderName = senderName.trim();
     }
-
-    if (_apiKey != null) {
-      await prefs.setString(_prefApiKey, _apiKey!);
-    } else {
-      await prefs.remove(_prefApiKey);
-    }
-    await prefs.setString(_prefSenderEmail, _senderEmail);
-    await prefs.setString(_prefSenderName, _senderName);
     notifyListeners();
   }
 
@@ -97,11 +78,21 @@ class BrevoEmailService extends ChangeNotifier {
     required String subject,
     required String htmlContent,
   }) async {
-    final activeKey = (_apiKey != null && _apiKey!.trim().isNotEmpty) ? _apiKey! : defaultApiKey;
+    final activeKey = _explicitlyUnconfigured
+        ? ''
+        : ((_apiKey != null && _apiKey!.trim().isNotEmpty) ? _apiKey!.trim() : defaultApiKey);
     if (!isConfigured || activeKey.isEmpty) {
       _lastError = null;
       debugPrint('[BrevoEmailService] Brevo API Key no configurada o en modo simulación. Simulando envío a $toEmail');
       return true;
+    }
+
+    final activeSenderEmail = _senderEmail.trim();
+    if (activeSenderEmail.isEmpty) {
+      _lastError = 'BREVO_SENDER_EMAIL no está configurado en .env.';
+      debugPrint('[BrevoEmailService] $_lastError');
+      notifyListeners();
+      return false;
     }
 
     try {
@@ -115,9 +106,7 @@ class BrevoEmailService extends ChangeNotifier {
         body: jsonEncode({
           'sender': {
             'name': _senderName,
-            'email': (_senderEmail.isNotEmpty && !_senderEmail.contains('noreply@swipeflick.app'))
-                ? _senderEmail
-                : defaultSenderEmail,
+            'email': activeSenderEmail,
           },
           'to': [
             {

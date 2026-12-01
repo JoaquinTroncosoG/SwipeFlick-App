@@ -21,14 +21,12 @@ class AppColors {
   // Textos y Contrastes
   static const Color textPrimary = Color(0xFFE8E6E3); // Off-white cálido
   static const Color textSecondary = Color(0xFF8A8A8A); // Gris neutro medio
-  static const Color textMuted = Color(0xFF666666);
 
   // Semánticos
   static const Color success = Color(0xFF4CAF50); // Aprobación / Like
   static const Color error = Color(0xFFEF5350);   // Rechazo / Nope
   static const Color warning = Color(0xFFFFB74D); // Advertencias / Confirmación de salida
   static const Color info = Color(0xFF42A5F5);    // Datos / Enlaces
-  static const Color superLike = Color(0xFF29B6F6);
 
   // Gradientes Cinematográficos
   static const LinearGradient posterGradient = LinearGradient(
@@ -52,15 +50,5 @@ class AppColors {
       Color(0xFF121212),
     ],
     stops: [0.0, 0.6, 1.0],
-  );
-
-  static const LinearGradient amberGoldGradient = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [
-      Color(0xFFF0BC6A),
-      Color(0xFFE8A849),
-      Color(0xFFD49335),
-    ],
   );
 }

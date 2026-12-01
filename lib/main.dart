@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'core/config/env_config.dart';
 import 'core/constants/app_constants.dart';
 import 'core/theme/app_theme.dart';
 import 'data/services/auth_service.dart';
@@ -14,6 +15,7 @@ import 'ui/features/shell/screens/main_navigation_shell.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  EnvConfig.logStartupStatus();
 
   // Inicializar servicios
   final tmdbService = TmdbService();
